@@ -7,6 +7,7 @@ import {
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
 import axios from 'axios';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useNavigation } from '@react-navigation/native';
 import Alert from '../components/AlertPolyfill';
 import { useAuth } from '../context/AuthContext';
@@ -14,6 +15,7 @@ import { signInWithGoogleFirebase, signInWithFacebookFirebase, checkGoogleRedire
 
 const API_URL = process.env.EXPO_PUBLIC_API_URL;
 const WHATSAPP_NUMBER = '524463168380'; // Número de WhatsApp del administrador (con código de país)
+const PENDING_PARTNER_REG_KEY = 'pendingPartnerRegistration';
 
 const RegisterPartnerScreen = () => {
   const navigation = useNavigation();
@@ -38,16 +40,35 @@ const RegisterPartnerScreen = () => {
       const redirectRes = await checkGoogleRedirectResult();
       if (redirectRes && redirectRes.success) {
         setLoading(true);
+        let savedReg = null;
+        try {
+          const rawSaved = await AsyncStorage.getItem(PENDING_PARTNER_REG_KEY);
+          if (rawSaved) {
+            savedReg = JSON.parse(rawSaved);
+            await AsyncStorage.removeItem(PENDING_PARTNER_REG_KEY);
+          }
+        } catch (e) {
+          console.warn('Error leyendo estado de registro pendiente:', e);
+        }
+
+        const effectiveRole = savedReg?.role || role;
+        const effectiveCategory = savedReg?.selectedCategory || selectedCategory;
+        const effectiveForm = savedReg?.formData || formData;
+
+        if (savedReg?.role) setRole(savedReg.role);
+        if (savedReg?.selectedCategory) setSelectedCategory(savedReg.selectedCategory);
+        if (savedReg?.formData) setFormData(savedReg.formData);
+
         const extraData = {
-          role,
-          category_id: role === 'owner' ? selectedCategory?.id : null,
-          commerce_name: formData.commerce_name,
-          phone_number: formData.phone_number,
-          vehicle_type: formData.vehicle_type,
-          car_brand: formData.car_brand,
-          car_model: formData.car_model,
-          license_plate: formData.license_plate,
-          is_taxi_driver: formData.is_taxi_driver
+          role: effectiveRole,
+          category_id: effectiveRole === 'owner' ? effectiveCategory?.id : null,
+          commerce_name: effectiveForm.commerce_name,
+          phone_number: effectiveForm.phone_number,
+          vehicle_type: effectiveForm.vehicle_type,
+          car_brand: effectiveForm.car_brand,
+          car_model: effectiveForm.car_model,
+          license_plate: effectiveForm.license_plate,
+          is_taxi_driver: effectiveForm.is_taxi_driver
         };
         const loginRes = await loginWithSocialFirebase(redirectRes.idToken, extraData);
         if (loginRes.error === 'account_inactive') {
@@ -70,7 +91,16 @@ const RegisterPartnerScreen = () => {
     }
 
     setLoading(true);
+    try {
+      await AsyncStorage.setItem(PENDING_PARTNER_REG_KEY, JSON.stringify({ role, selectedCategory, formData }));
+    } catch (e) {
+      console.warn('No se pudo persistir formulario antes de Google Auth:', e);
+    }
     const authRes = await signInWithGoogleFirebase();
+    if (authRes?.pendingRedirect) {
+      return;
+    }
+    await AsyncStorage.removeItem(PENDING_PARTNER_REG_KEY).catch(() => {});
     if (authRes.success) {
       const extraData = {
         role,
@@ -89,7 +119,7 @@ const RegisterPartnerScreen = () => {
       } else if (loginRes.error) {
         Alert.alert("Error", loginRes.error);
       }
-    } else {
+    } else if (authRes.error) {
       Alert.alert("Error", authRes.error);
     }
     setLoading(false);
@@ -104,7 +134,16 @@ const RegisterPartnerScreen = () => {
     }
 
     setLoading(true);
+    try {
+      await AsyncStorage.setItem(PENDING_PARTNER_REG_KEY, JSON.stringify({ role, selectedCategory, formData }));
+    } catch (e) {
+      console.warn('No se pudo persistir formulario antes de Facebook Auth:', e);
+    }
     const authRes = await signInWithFacebookFirebase();
+    if (authRes?.pendingRedirect) {
+      return;
+    }
+    await AsyncStorage.removeItem(PENDING_PARTNER_REG_KEY).catch(() => {});
     if (authRes.success) {
       const extraData = {
         role,
@@ -123,7 +162,7 @@ const RegisterPartnerScreen = () => {
       } else if (loginRes.error) {
         Alert.alert("Error", loginRes.error);
       }
-    } else {
+    } else if (authRes.error) {
       Alert.alert("Error", authRes.error);
     }
     setLoading(false);

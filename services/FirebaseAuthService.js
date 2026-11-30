@@ -1,3 +1,4 @@
+import { Platform } from 'react-native';
 import { initializeApp, getApps, getApp } from 'firebase/app';
 import { 
   getAuth, 
@@ -19,6 +20,12 @@ const app = !getApps().length ? initializeApp(firebaseConfig) : getApp();
 const auth = getAuth(app);
 
 export async function signInWithGoogleFirebase() {
+  if (Platform.OS !== 'web') {
+    return {
+      success: false,
+      error: 'El inicio de sesión directo con Google está disponible en la versión Web. En la app móvil, inicia sesión con tu usuario y contraseña.'
+    };
+  }
   try {
     const provider = new GoogleAuthProvider();
     provider.setCustomParameters({ prompt: 'select_account' });
@@ -46,6 +53,12 @@ export async function signInWithGoogleFirebase() {
 }
 
 export async function signInWithFacebookFirebase() {
+  if (Platform.OS !== 'web') {
+    return {
+      success: false,
+      error: 'El inicio de sesión directo con Facebook está disponible en la versión Web. En la app móvil, inicia sesión con tu usuario y contraseña.'
+    };
+  }
   try {
     const provider = new FacebookAuthProvider();
     let result;
@@ -72,6 +85,7 @@ export async function signInWithFacebookFirebase() {
 }
 
 export async function checkGoogleRedirectResult() {
+  if (Platform.OS !== 'web') return null;
   try {
     const result = await getRedirectResult(auth);
     if (result && result.user) {

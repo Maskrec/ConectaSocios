@@ -1,16 +1,17 @@
 import React, { useState } from 'react';
-import { Modal, View, Text, StyleSheet, TouchableOpacity, ActivityIndicator, Alert } from 'react-native';
+import { Modal, View, Text, StyleSheet, TouchableOpacity, ActivityIndicator, Platform } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useAuth } from '../context/AuthContext';
 import { signInWithGoogleFirebase } from '../services/FirebaseAuthService';
+import Alert from './AlertPolyfill';
 
 const GoogleLinkModal = () => {
   const { user, linkGoogleAccount } = useAuth();
   const [dismissed, setDismissed] = useState(false);
   const [loading, setLoading] = useState(false);
 
-  // Si no hay usuario logueado, ya está vinculado a Google o fue descartado en esta sesión, no mostrar
-  if (!user || user.is_google_linked || dismissed) {
+  // Solo mostrar en web o si el usuario está logueado y no está vinculado a Google
+  if (Platform.OS !== 'web' || !user || user.is_google_linked || dismissed) {
     return null;
   }
 

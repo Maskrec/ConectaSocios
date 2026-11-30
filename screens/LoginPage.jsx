@@ -1,9 +1,10 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
-  View, Text, StyleSheet, TextInput, TouchableOpacity, Alert,
+  View, Text, StyleSheet, TextInput, TouchableOpacity,
   StatusBar, ActivityIndicator, KeyboardAvoidingView, Platform,
   ScrollView, Modal, Linking
 } from 'react-native';
+import Alert from '../components/AlertPolyfill';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
 import { useAuth } from '../context/AuthContext';
@@ -51,6 +52,9 @@ const LoginPage = () => {
   const handleGoogleLogin = async () => {
     setIsLoading(true);
     const authRes = await signInWithGoogleFirebase();
+    if (authRes?.pendingRedirect) {
+      return;
+    }
     if (authRes.success) {
       const loginRes = await loginWithSocialFirebase(authRes.idToken);
       if (loginRes.error === 'account_inactive') {
@@ -58,7 +62,7 @@ const LoginPage = () => {
       } else if (loginRes.error) {
         Alert.alert("Error", loginRes.error);
       }
-    } else {
+    } else if (authRes.error) {
       Alert.alert("Error", authRes.error);
     }
     setIsLoading(false);
@@ -67,6 +71,9 @@ const LoginPage = () => {
   const handleFacebookLogin = async () => {
     setIsLoading(true);
     const authRes = await signInWithFacebookFirebase();
+    if (authRes?.pendingRedirect) {
+      return;
+    }
     if (authRes.success) {
       const loginRes = await loginWithSocialFirebase(authRes.idToken);
       if (loginRes.error === 'account_inactive') {
@@ -74,7 +81,7 @@ const LoginPage = () => {
       } else if (loginRes.error) {
         Alert.alert("Error", loginRes.error);
       }
-    } else {
+    } else if (authRes.error) {
       Alert.alert("Error", authRes.error);
     }
     setIsLoading(false);
@@ -290,7 +297,7 @@ const LoginPage = () => {
 
             <Text style={styles.legalText}>
               Al presionar "Entrar" aceptas nuestros{"\n"}
-              <Text style={styles.linkText}>términos y condiciones</Text>.
+              <Text style={styles.linkText} onPress={() => navigation.navigate('Terms')}>términos y condiciones</Text>.
             </Text>
           </View>
         </ScrollView>

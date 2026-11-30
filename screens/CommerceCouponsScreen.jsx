@@ -58,7 +58,7 @@ const CommerceCouponsScreen = ({ navigation }) => {
       setCoupons(data);
     } catch (err) {
       console.error('Error fetching coupons:', err);
-      Alert('Error', 'No se pudieron cargar tus cupones.');
+      Alert.alert('Error', 'No se pudieron cargar tus cupones.');
     } finally {
       setIsLoading(false);
     }
@@ -94,13 +94,13 @@ const CommerceCouponsScreen = ({ navigation }) => {
       title: coupon.title,
       description: coupon.description || '',
       discount_type: coupon.discount_type,
-      discount_value: coupon.discount_value.toString(),
+      discount_value: coupon.discount_value != null ? coupon.discount_value.toString() : '',
       max_discount_amount: coupon.max_discount_amount ? coupon.max_discount_amount.toString() : '',
-      min_order_amount: coupon.min_order_amount.toString(),
+      min_order_amount: coupon.min_order_amount != null ? coupon.min_order_amount.toString() : '0',
       max_uses_total: coupon.max_uses_total ? coupon.max_uses_total.toString() : '',
-      max_uses_per_user: coupon.max_uses_per_user.toString(),
-      start_date: coupon.start_date.split('T')[0],
-      end_date: coupon.end_date.split('T')[0],
+      max_uses_per_user: coupon.max_uses_per_user != null ? coupon.max_uses_per_user.toString() : '1',
+      start_date: coupon.start_date ? coupon.start_date.split('T')[0] : '',
+      end_date: coupon.end_date ? coupon.end_date.split('T')[0] : '',
       is_active: coupon.is_active
     });
     setModalVisible(true);
@@ -108,7 +108,7 @@ const CommerceCouponsScreen = ({ navigation }) => {
 
   const handleSubmit = async () => {
     if (!formData.code || !formData.title || !formData.discount_value) {
-      Alert('Atención', 'Por favor llena los campos requeridos (Código, Título y Valor).');
+      Alert.alert('Atención', 'Por favor llena los campos requeridos (Código, Título y Valor).');
       return;
     }
 
@@ -124,7 +124,7 @@ const CommerceCouponsScreen = ({ navigation }) => {
     const parsedEnd = new Date(endIsoStr);
 
     if (isNaN(parsedStart.getTime()) || isNaN(parsedEnd.getTime())) {
-      Alert('Atención', 'Por favor ingresa fechas válidas con el formato YYYY-MM-DD (ej: 2026-07-23).');
+      Alert.alert('Atención', 'Por favor ingresa fechas válidas con el formato YYYY-MM-DD (ej: 2026-07-23).');
       setIsSubmitLoading(false);
       return;
     }
@@ -147,10 +147,10 @@ const CommerceCouponsScreen = ({ navigation }) => {
     try {
       if (editingCoupon) {
         await apiClient.put(`/coupons/${editingCoupon.id}/`, payload);
-        Alert('Éxito', 'Cupón actualizado correctamente.');
+        Alert.alert('Éxito', 'Cupón actualizado correctamente.');
       } else {
         await apiClient.post('/coupons/', payload);
-        Alert('Éxito', 'Cupón creado correctamente.');
+        Alert.alert('Éxito', 'Cupón creado correctamente.');
       }
       setModalVisible(false);
       fetchCoupons();
@@ -162,14 +162,14 @@ const CommerceCouponsScreen = ({ navigation }) => {
           .map(key => `${key}: ${JSON.stringify(err.response.data[key])}`)
           .join('\n');
       }
-      Alert('Error', errMsg);
+      Alert.alert('Error', errMsg);
     } finally {
       setIsSubmitLoading(false);
     }
   };
 
   const handleDelete = (couponId) => {
-    Alert('Eliminar Cupón', '¿Estás seguro de que deseas eliminar este cupón de forma permanente?', [
+    Alert.alert('Eliminar Cupón', '¿Estás seguro de que deseas eliminar este cupón de forma permanente?', [
       { text: 'Cancelar', style: 'cancel' },
       {
         text: 'Eliminar',
@@ -177,11 +177,11 @@ const CommerceCouponsScreen = ({ navigation }) => {
         onPress: async () => {
           try {
             await apiClient.delete(`/coupons/${couponId}/`);
-            Alert('Eliminado', 'El cupón ha sido eliminado.');
+            Alert.alert('Eliminado', 'El cupón ha sido eliminado.');
             fetchCoupons();
           } catch (err) {
             console.error('Error deleting coupon:', err);
-            Alert('Error', 'No se pudo eliminar el cupón.');
+            Alert.alert('Error', 'No se pudo eliminar el cupón.');
           }
         }
       }
@@ -242,7 +242,7 @@ const CommerceCouponsScreen = ({ navigation }) => {
                 </Text>
 
                 <View style={styles.cardActions}>
-                  <Text style={styles.expiryText}>Vence: {item.end_date.split('T')[0]}</Text>
+                  <Text style={styles.expiryText}>Vence: {item.end_date ? item.end_date.split('T')[0] : 'N/A'}</Text>
                   <View style={styles.actionButtons}>
                     <TouchableOpacity onPress={() => handleOpenEdit(item)} style={styles.iconActionBtn}>
                       <Ionicons name="pencil" size={18} color="#666" />
@@ -341,7 +341,7 @@ const CommerceCouponsScreen = ({ navigation }) => {
                     keyboardType="numeric"
                     value={formData.max_discount_amount}
                     onChangeText={(val) => setFormData(prev => ({ ...prev, max_discount_amount: val }))}
-                    disabled={formData.discount_type !== 'percentage'}
+                    editable={formData.discount_type === 'percentage'}
                   />
                 </View>
 
