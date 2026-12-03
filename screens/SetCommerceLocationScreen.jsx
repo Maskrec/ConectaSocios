@@ -11,6 +11,13 @@ const GOOGLE_MAPS_API_KEY = Platform.OS === 'web'
   ? process.env.EXPO_PUBLIC_GOOGLE_MAPS_API_KEY
   : process.env.EXPO_PUBLIC_GOOGLE_MAPS_API_KEY_SERVICES;
 
+const DEFAULT_REGION = {
+  latitude: 21.1425,
+  longitude: -100.3192,
+  latitudeDelta: 0.015,
+  longitudeDelta: 0.015,
+};
+
 const SetCommerceLocationScreen = ({ navigation }) => {
   const mapRef = useRef(null);
   const [initialRegion, setInitialRegion] = useState(null);
@@ -73,31 +80,44 @@ const SetCommerceLocationScreen = ({ navigation }) => {
 
   useEffect(() => {
     (async () => {
-      let { status } = await Location.requestForegroundPermissionsAsync();
-      if (status !== 'granted') return;
-
       // Intentar cargar la ubicación actual del comercio primero
       try {
         const response = await apiClient.get('/mi-comercio/');
         if (response.data.latitude && response.data.longitude) {
-           const region = {
-               latitude: parseFloat(response.data.latitude),
-               longitude: parseFloat(response.data.longitude),
-               latitudeDelta: 0.005, longitudeDelta: 0.005,
-           };
-           setInitialRegion(region);
-           setSelectedLocation(region);
-           return;
+          const region = {
+            latitude: parseFloat(response.data.latitude),
+            longitude: parseFloat(response.data.longitude),
+            latitudeDelta: 0.005,
+            longitudeDelta: 0.005,
+          };
+          setInitialRegion(region);
+          setSelectedLocation(region);
+          return;
         }
       } catch (e) {}
 
-      // Si no tiene, usa la ubicación del GPS
-      let location = await Location.getCurrentPositionAsync({});
-      setInitialRegion({
-        latitude: location.coords.latitude, longitude: location.coords.longitude,
-        latitudeDelta: 0.005, longitudeDelta: 0.005,
-      });
-      setSelectedLocation(location.coords);
+      try {
+        let { status } = await Location.requestForegroundPermissionsAsync();
+        if (status !== 'granted') {
+          Alert.alert("Permiso de ubicación", "Usando ubicación predeterminada. Puedes arrastrar el pin o buscar tu dirección.");
+          setInitialRegion(DEFAULT_REGION);
+          setSelectedLocation({ latitude: DEFAULT_REGION.latitude, longitude: DEFAULT_REGION.longitude });
+          return;
+        }
+
+        // Si no tiene, usa la ubicación del GPS
+        let location = await Location.getCurrentPositionAsync({});
+        setInitialRegion({
+          latitude: location.coords.latitude,
+          longitude: location.coords.longitude,
+          latitudeDelta: 0.005,
+          longitudeDelta: 0.005,
+        });
+        setSelectedLocation(location.coords);
+      } catch (err) {
+        setInitialRegion(DEFAULT_REGION);
+        setSelectedLocation({ latitude: DEFAULT_REGION.latitude, longitude: DEFAULT_REGION.longitude });
+      }
     })();
   }, []);
 

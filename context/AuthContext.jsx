@@ -2,7 +2,7 @@ import React, { createContext, useState, useContext, useEffect, useRef } from 'r
 import { Platform } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import SecureStorage from '../services/SecureStorage';
-import apiClient from '../api';
+import apiClient, { setUnauthorizedHandler } from '../api';
 import axios from 'axios';
 import CONFIG from '../config';
 import Alert from '../components/AlertPolyfill';
@@ -171,7 +171,7 @@ export const AuthProvider = ({ children }) => {
               const firstOrder = newOrders[0];
               showWebNotification(
                 '¡Nuevo Pedido Recibido! 🛍️',
-                `Pedido de ${firstOrder.customer_name || 'un cliente'} por $${firstOrder.total || 0}.`,
+                `Pedido de ${firstOrder.customer_name || 'un cliente'} por $${firstOrder.final_total || firstOrder.total || 0}.`,
                 { order_id: firstOrder.id }
               );
             }
@@ -190,7 +190,7 @@ export const AuthProvider = ({ children }) => {
               const firstOrder = newOrders[0];
               showWebNotification(
                 'Nuevo Pedido Disponible 📦',
-                `Pedido listo en ${firstOrder.commerce?.name || 'Comercio'}.`,
+                `Pedido listo en ${firstOrder.commerce_name || firstOrder.commerce?.name || 'Comercio'}.`,
                 { order_id: firstOrder.id }
               );
             }
@@ -373,6 +373,16 @@ export const AuthProvider = ({ children }) => {
       console.error("Fallo al cerrar sesión", e);
     }
   };
+
+  useEffect(() => {
+    setUnauthorizedHandler(() => {
+      setAuthToken(null);
+      setUser(null);
+      setRole(null);
+      delete apiClient.defaults.headers.common['Authorization'];
+    });
+    return () => setUnauthorizedHandler(null);
+  }, []);
 
   return (
     <AuthContext.Provider value={{ user, setUser, authToken, role, isLoading, login, loginWithSocialFirebase, linkGoogleAccount, logout, isActivo, toggleAvailability }}>

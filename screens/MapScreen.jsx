@@ -17,6 +17,13 @@ import apiClient from '../api';
 const THEME_COLOR = '#5D5FEF'; // Índigo Eléctrico
 const THEME_DARK = '#2C3E50';
 
+const DEFAULT_REGION = {
+  latitude: 21.1425,
+  longitude: -100.3192,
+  latitudeDelta: 0.04,
+  longitudeDelta: 0.04,
+};
+
 const MapScreen = () => {
   const [initialRegion, setInitialRegion] = useState(null);
   const [commerces, setCommerces] = useState([]);
@@ -27,21 +34,25 @@ const MapScreen = () => {
 
   useEffect(() => {
     (async () => {
-      // 1. Permisos y Ubicación
-      let { status } = await Location.requestForegroundPermissionsAsync();
-      if (status !== 'granted') {
-        console.log('Permiso de ubicación denegado');
-        setLoading(false);
-        return;
+      // 1. Permisos y Ubicación (con fallback a región por defecto)
+      try {
+        let { status } = await Location.requestForegroundPermissionsAsync();
+        if (status === 'granted') {
+          let location = await Location.getCurrentPositionAsync({});
+          setInitialRegion({
+            latitude: location.coords.latitude,
+            longitude: location.coords.longitude,
+            latitudeDelta: 0.04,
+            longitudeDelta: 0.04,
+          });
+        } else {
+          console.log('Permiso de ubicación denegado, usando región por defecto');
+          setInitialRegion(DEFAULT_REGION);
+        }
+      } catch (locErr) {
+        console.warn('Error obteniendo ubicación, usando región por defecto:', locErr);
+        setInitialRegion(DEFAULT_REGION);
       }
-
-      let location = await Location.getCurrentPositionAsync({});
-      setInitialRegion({
-        latitude: location.coords.latitude,
-        longitude: location.coords.longitude,
-        latitudeDelta: 0.04, // Zoom nivel ciudad/barrio
-        longitudeDelta: 0.04,
-      });
 
       // 2. Obtener comercios (Hotspots)
       try {
