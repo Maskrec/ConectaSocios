@@ -32,7 +32,27 @@ const DriverProfileScreen = ({ navigation }) => {
   const [isEditing, setIsEditing] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
-  const [availability, setAvailability] = useState(true);
+  const [availability, setAvailability] = useState(user?.is_available ?? true);
+
+  useEffect(() => {
+    if (typeof user?.is_available === 'boolean') {
+      setAvailability(user.is_available);
+    }
+  }, [user?.is_available]);
+
+  const handleToggleAvailability = async (nextValue) => {
+    const previous = availability;
+    setAvailability(nextValue);
+    try {
+      const response = await apiClient.patch('/auth/perfil-conductor/', {
+        is_available: nextValue,
+      });
+      setUser(response.data);
+    } catch (error) {
+      setAvailability(previous);
+      Alert.alert('Error', 'No se pudo actualizar tu disponibilidad.');
+    }
+  };
   
   // Estados Formulario Liquidación (Administrador)
   const [clearingDebt, setClearingDebt] = useState(false);
@@ -504,7 +524,7 @@ const DriverProfileScreen = ({ navigation }) => {
                 </View>
                 <Switch
                   value={availability}
-                  onValueChange={setAvailability}
+                  onValueChange={handleToggleAvailability}
                   trackColor={{ false: '#ccc', true: THEME_COLOR }}
                 />
               </View>

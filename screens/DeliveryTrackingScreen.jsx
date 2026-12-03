@@ -393,17 +393,35 @@ const DeliveryTrackingScreen = ({ route, navigation }) => {
       return;
     }
 
-    // --- CÁLCULO DE PAGOS (El repartidor paga el 100% del subtotal en todos los pedidos) ---
-    const subtotal = parseFloat(order.products_total);
-    const totalAPagarAlLocal = subtotal;
+    // --- CÁLCULO DE PAGOS (100% productos menos comisión de comercio del backend) ---
+    const subtotal = parseFloat(order.products_total || 0);
+    const discount = parseFloat(order.discount_amount || 0);
+    const isCommerceFunded = Boolean(
+      order.coupon_details &&
+      (order.coupon_details.funded_by === 'commerce' ||
+        (!order.coupon_details.funded_by && order.coupon_details.commerce))
+    );
+    const subtotalComercio = isCommerceFunded ? Math.max(0, subtotal - discount) : subtotal;
+    const commissionRate = parseFloat(order.commerce_commission_percent ?? 0);
+    const commissionRetained = subtotalComercio * commissionRate;
+    const totalAPagarAlLocal = Math.max(0, subtotalComercio - commissionRetained);
+
+    const discountLine = isCommerceFunded && discount > 0
+      ? `Descuento cupón comercio: -$${discount.toFixed(2)}\n`
+      : '';
+    const commissionLine = commissionRate > 0
+      ? `Comisión retenida (${(commissionRate * 100).toFixed(1)}%): -$${commissionRetained.toFixed(2)}\n`
+      : '';
 
     // --- VENTANA EMERGENTE DE CONFIRMACIÓN ---
     Alert.alert(
       "💳 Pago al Comercio",
       `Resumen de cuenta:\n\n` +
-      `Subtotal productos: $${subtotal.toFixed(2)}\n\n` +
-      `PAGAR AL LOCAL: $${totalAPagarAlLocal.toFixed(2)} (PRECIO COMPLETO DEL PRODUCTO)\n\n` +
-      `* Nota: Debes pagar el valor total del producto al comercio, sin descontar ninguna comisión de plataforma.\n\n` +
+      `Subtotal productos: $${subtotal.toFixed(2)}\n` +
+      discountLine +
+      commissionLine +
+      `\nPAGAR AL LOCAL: $${totalAPagarAlLocal.toFixed(2)}\n\n` +
+      `* Nota: Al entregar al cliente cobrarás el 100% de los productos, envío y tarifa de plataforma.\n\n` +
       `¿Confirmas que ya pagaste esta cantidad al comercio?`,
       [
         { text: "Cancelar", style: "cancel" },

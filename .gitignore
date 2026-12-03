@@ -30,6 +30,8 @@ web-build/
 *.mobileprovision
 *.orig.*
 *.pem
+google-services.json
+GoogleService-Info.plist
 
 # 🍎 iOS / Xcode (Si en el futuro expulsas la app)
 ios/build/

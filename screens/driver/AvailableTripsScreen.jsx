@@ -56,6 +56,10 @@ const AvailableTripsScreen = () => {
   );
 
   const handleAcceptTrip = async (tripId) => {
+    if (parseFloat(user?.calculated_debt || 0) >= 700) {
+      Alert.alert('Cuenta Suspendida', 'Tu deuda alcanzó el límite de $700.00. Liquida en oficina para aceptar viajes.');
+      return;
+    }
     if (acceptingTripId !== null) {
       Alert.alert('Espera', 'Por favor espera a que se procese el viaje anterior.');
       return;

@@ -8,7 +8,9 @@ import {
   TouchableOpacity,
   StatusBar,
   Platform,
-  Linking
+  Linking,
+  Modal,
+  TextInput
 } from 'react-native';
 import apiClient from '../api';
 import { Ionicons } from '@expo/vector-icons';
@@ -23,6 +25,9 @@ const CommerceOrderDetailScreen = ({ route, navigation }) => {
   const { orderId } = route.params;
   const [order, setOrder] = useState(null);
   const [isLoading, setIsLoading] = useState(true);
+  const [isPrepModalVisible, setIsPrepModalVisible] = useState(false);
+  const [customPrepTime, setCustomPrepTime] = useState('15');
+  const [isConfirming, setIsConfirming] = useState(false);
 
   const fetchOrderDetails = async () => {
     try {
@@ -60,12 +65,37 @@ const CommerceOrderDetailScreen = ({ route, navigation }) => {
     );
   };
 
+  const submitConfirmOrder = async (minutes) => {
+    const parsedMinutes = parseInt(minutes, 10);
+    if (!parsedMinutes || parsedMinutes <= 0) {
+      Alert.alert("Tiempo inválido", "Ingresa un tiempo de preparación válido en minutos.");
+      return;
+    }
+    setIsConfirming(true);
+    try {
+      await apiClient.post(`/pedidos/${orderId}/confirmar/`, {
+        preparation_time_minutes: parsedMinutes,
+      });
+      setIsPrepModalVisible(false);
+      Alert.alert("Pedido Confirmado", `Tiempo de preparación establecido en ${parsedMinutes} min.`);
+      fetchOrderDetails();
+    } catch (error) {
+      Alert.alert("Error", error.response?.data?.error || "No se pudo confirmar el pedido.");
+    } finally {
+      setIsConfirming(false);
+    }
+  };
+
   // --- HELPER: Estilos de Estado ---
-  const getStatusConfig = (status) => {
+  const getStatusConfig = (status, prepTime = 0) => {
     switch (status) {
-      case 'pending': return { color: '#F39C12', bg: '#FDEBD0', label: 'Pendiente', icon: 'time' };
-      case 'in_progress': return { color: '#3498DB', bg: '#D6EAF8', label: 'En Preparación', icon: 'flame' };
-      case 'ready_for_pickup': return { color: '#27AE60', bg: '#D5F5E3', label: 'Listo para Recoger', icon: 'bicycle' };
+      case 'pending': return { color: '#F39C12', bg: '#FDEBD0', label: 'Pendiente de Confirmar', icon: 'time' };
+      case 'accepted_by_commerce': return { color: '#16A085', bg: '#D1F2EB', label: 'En Preparación', icon: 'flame' };
+      case 'accepted':
+        return prepTime > 0
+          ? { color: '#2980B9', bg: '#D6EAF8', label: 'Repartidor Asignado', icon: 'bicycle' }
+          : { color: '#D35400', bg: '#FDEBD0', label: 'Repartidor Asignado (Falta Tiempo)', icon: 'time' };
+      case 'in_progress': return { color: '#3498DB', bg: '#D6EAF8', label: 'En Camino', icon: 'navigate' };
       case 'delivered': return { color: '#2ECC71', bg: '#EAFAF1', label: 'Entregado', icon: 'checkmark-circle' };
       case 'cancelled': return { color: '#C0392B', bg: '#FADBD8', label: 'Cancelado', icon: 'close-circle' };
       default: return { color: '#7F8C8D', bg: '#F2F3F4', label: status, icon: 'help-circle' };
@@ -83,7 +113,8 @@ const CommerceOrderDetailScreen = ({ route, navigation }) => {
 
   if (!order) return null;
 
-  const statusConfig = getStatusConfig(order.status);
+  const statusConfig = getStatusConfig(order.status, order.preparation_time_minutes);
+  const canConfirmPrepTime = order.status === 'pending' || (order.status === 'accepted' && (!order.preparation_time_minutes || order.preparation_time_minutes === 0));
 
   return (
     <View style={styles.mainContainer}>
@@ -274,18 +305,72 @@ const CommerceOrderDetailScreen = ({ route, navigation }) => {
 
           {/* 4. BOTONES DE ACCIÓN */}
           <View style={styles.actionsContainer}>
+            {canConfirmPrepTime && (
+              <TouchableOpacity
+                style={[styles.confirmButton, { marginBottom: 12 }]}
+                onPress={() => setIsPrepModalVisible(true)}
+              >
+                <Ionicons name="flame-outline" size={24} color="#fff" />
+                <Text style={styles.cancelButtonText}>
+                  {order.status === 'accepted' ? 'Asignar Tiempo de Preparación' : 'Confirmar y Cocinar'}
+                </Text>
+              </TouchableOpacity>
+            )}
+
             {order.status !== 'cancelled' && order.status !== 'delivered' && (
               <TouchableOpacity style={styles.cancelButton} onPress={handleCancelOrder}>
                 <Ionicons name="close-circle-outline" size={24} color="#fff" />
                 <Text style={styles.cancelButtonText}>Cancelar Pedido</Text>
               </TouchableOpacity>
             )}
-
-            {/* Aquí podrías agregar un botón de "Contactar Soporte" o "Imprimir" en el futuro */}
           </View>
 
         </ScrollView>
       </View>
+
+      <Modal visible={isPrepModalVisible} transparent animationType="fade" onRequestClose={() => setIsPrepModalVisible(false)}>
+        <View style={styles.modalOverlay}>
+          <View style={styles.modalCard}>
+            <Text style={styles.modalTitle}>Tiempo de Preparación (min)</Text>
+            <Text style={styles.modalSubtitle}>
+              El cliente y el repartidor recibirán este tiempo estimado.
+            </Text>
+            <View style={styles.presetRow}>
+              {[10, 15, 25, 35].map((mins) => (
+                <TouchableOpacity
+                  key={mins}
+                  style={styles.presetButton}
+                  onPress={() => submitConfirmOrder(mins)}
+                  disabled={isConfirming}
+                >
+                  <Text style={styles.presetButtonText}>{mins} min</Text>
+                </TouchableOpacity>
+              ))}
+            </View>
+            <TextInput
+              style={styles.modalInput}
+              keyboardType="numeric"
+              value={customPrepTime}
+              onChangeText={setCustomPrepTime}
+              placeholder="Otro tiempo (min)"
+            />
+            <View style={styles.modalActions}>
+              <TouchableOpacity style={styles.modalCancelBtn} onPress={() => setIsPrepModalVisible(false)}>
+                <Text style={{ color: '#555', fontWeight: 'bold' }}>Cancelar</Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                style={styles.modalConfirmBtn}
+                onPress={() => submitConfirmOrder(customPrepTime)}
+                disabled={isConfirming}
+              >
+                <Text style={{ color: '#fff', fontWeight: 'bold' }}>
+                  {isConfirming ? 'Guardando...' : 'Confirmar'}
+                </Text>
+              </TouchableOpacity>
+            </View>
+          </View>
+        </View>
+      </Modal>
     </View>
   );
 };
@@ -388,12 +473,32 @@ const styles = StyleSheet.create({
 
   // Botones
   actionsContainer: { marginTop: 30 },
+  confirmButton: {
+    backgroundColor: THEME_COLOR, borderRadius: 15, height: 50,
+    flexDirection: 'row', justifyContent: 'center', alignItems: 'center',
+    shadowColor: THEME_COLOR, shadowOffset: { width: 0, height: 3 }, shadowOpacity: 0.3, elevation: 4
+  },
   cancelButton: {
     backgroundColor: DANGER_COLOR, borderRadius: 15, height: 50,
     flexDirection: 'row', justifyContent: 'center', alignItems: 'center',
     shadowColor: DANGER_COLOR, shadowOffset: { width: 0, height: 3 }, shadowOpacity: 0.3, elevation: 4
   },
   cancelButtonText: { color: '#fff', fontWeight: 'bold', fontSize: 16, marginLeft: 8 },
+  modalOverlay: {
+    flex: 1, backgroundColor: 'rgba(0,0,0,0.5)', justifyContent: 'center', alignItems: 'center', padding: 20
+  },
+  modalCard: { backgroundColor: '#fff', borderRadius: 18, padding: 20, width: '100%', maxWidth: 380 },
+  modalTitle: { fontSize: 18, fontWeight: 'bold', color: '#333', marginBottom: 6 },
+  modalSubtitle: { fontSize: 13, color: '#666', marginBottom: 14 },
+  presetRow: { flexDirection: 'row', justifyContent: 'space-between', marginBottom: 14 },
+  presetButton: { backgroundColor: THEME_LIGHT, paddingVertical: 10, paddingHorizontal: 12, borderRadius: 10 },
+  presetButtonText: { color: THEME_COLOR, fontWeight: 'bold', fontSize: 13 },
+  modalInput: {
+    borderWidth: 1, borderColor: '#ddd', borderRadius: 10, paddingHorizontal: 12, paddingVertical: 10, marginBottom: 16
+  },
+  modalActions: { flexDirection: 'row', justifyContent: 'flex-end', gap: 10 },
+  modalCancelBtn: { paddingVertical: 10, paddingHorizontal: 16 },
+  modalConfirmBtn: { backgroundColor: THEME_COLOR, paddingVertical: 10, paddingHorizontal: 18, borderRadius: 10 },
 });
 
 export default CommerceOrderDetailScreen;
