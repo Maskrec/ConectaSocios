@@ -250,10 +250,11 @@ const CurrentTripScreen = ({ navigation }) => {
 
   const handleWhatsAppPassenger = () => {
     if (trip?.customer_phone) {
-      // Limpiamos el número de espacios/guiones y agregamos +52 por defecto para México
-      const phone = trip.customer_phone.replace(/\D/g, '');
+      // Limpiamos el número y evitamos duplicar el código de país 52 si ya lo incluye
+      const rawPhone = trip.customer_phone.replace(/\D/g, '');
+      const phoneWithCountry = rawPhone.length === 10 ? `52${rawPhone}` : rawPhone;
       const message = `Hola ${trip.customer_name}, soy tu conductor de ConectaLocal.`;
-      Linking.openURL(`https://wa.me/52${phone}?text=${encodeURIComponent(message)}`);
+      Linking.openURL(`https://wa.me/${phoneWithCountry}?text=${encodeURIComponent(message)}`);
     } else {
       Alert.alert('Aviso', 'El cliente no tiene un teléfono registrado.');
     }

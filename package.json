@@ -1,7 +1,7 @@
 {
   "name": "app-repartidor",
   "license": "0BSD",
-  "version": "2.2.9",
+  "version": "2.2.10",
   "main": "index.js",
   "scripts": {
     "start": "expo start",

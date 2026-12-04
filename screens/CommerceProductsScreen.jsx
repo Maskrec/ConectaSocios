@@ -48,25 +48,25 @@ const groupProducts = (productsList) => {
   productsList.forEach(product => {
     const name = normalizeText(product.name || '');
     
-    if (/prom|comb|paq|descu|especi/i.test(name)) {
+    if (/\b(prom|comb|paq|descu|especi)/.test(name)) {
       groups['Promociones'].push(product);
-    } else if (/hamburg|hambur|amborg|burg|doble\s*ques/i.test(name)) {
+    } else if (/\b(hamburg|hambur|amborg|burg|doble\s*ques)/.test(name)) {
       groups['Hamburguesas'].push(product);
-    } else if (/taco|taqu|taki|gring|quesad|kesad|muli|volc|burri|burit/i.test(name)) {
+    } else if (/\b(taco|taqu|taki|gring|quesad|kesad|muli|volc|burri|burit)/.test(name)) {
       groups['Tacos'].push(product);
-    } else if (/calzon|calzong|calzone|calzoni|calzonic|calson|calsone|calsoni|calsson|calssone|calzzone|calzzon/i.test(name)) {
+    } else if (/\b(calzon|calzong|calzone|calzoni|calzonic|calson|calsone|calsoni|calsson|calssone|calzzone|calzzon)/.test(name)) {
       groups['Calzones'].push(product);
-    } else if (/pizz|piz|picz|pica|piza/i.test(name)) {
+    } else if (/\b(pizz|piz|picz|piza)/.test(name)) {
       groups['Pizzas'].push(product);
-    } else if (/alita|alitta|allita|halit|halita|wing|uings|wins|bonel|bonles|bonele/i.test(name)) {
+    } else if (/\b(alita|alitta|allita|halit|halita|wing|uings|wins|bonel|bonles|bonele)/.test(name)) {
       groups['Alitas'].push(product);
-    } else if (/pasta|spaghe|spagu|espague|espagu|fettuc|fetuc|lasagn|lazan|raviol|rabiol|macarron|macaroni|penne|penna|alfredo|bolognes|bolones|carbonara|pesto/i.test(name)) {
+    } else if (/\b(pasta|spaghe|spagu|espague|espagu|fettuc|fetuc|lasagn|lazan|raviol|rabiol|macarron|macaroni|penne|penna|alfredo|bolognes|bolones|carbonara|pesto)/.test(name)) {
       groups['Pastas'].push(product);
-    } else if (/coca|refres|soda|agua|jugo|hugo|bebid|cerve|cheve|mich|clam|\bte\b|\bcafe\b|caf\b|malte|licua|lata|litro/i.test(name)) {
+    } else if (/\b(coca|refres|soda|agua|jugo|hugo|bebid|cerve|cheve|mich|clam|te|cafe|caf|malte|licua|lata|litro)/.test(name)) {
       groups['Bebidas'].push(product);
-    } else if (/pastel|pasteli|pasteler|pastit|pay|pie\b|post|flan|elad|helad|crep|dulc|gelat/i.test(name)) {
+    } else if (/\b(pastel|pasteli|pasteler|pastit|pay|pie|postr|post|flan|elad|helad|crep|dulc|gelat)/.test(name)) {
       groups['Postres'].push(product);
-    } else if (/papas|nach|dedo|entra|snack|aro/i.test(name)) {
+    } else if (/\b(papas|nach|dedo|entra|snack|aros?)/.test(name)) {
       groups['Entradas'].push(product);
     } else {
       groups['Otros'].push(product);

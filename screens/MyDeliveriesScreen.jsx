@@ -54,13 +54,18 @@ const MyDeliveriesScreen = () => {
     // Determinar fase: 'accepted' = Ir al Comercio, 'in_progress' = Ir al Cliente
     const isPickupPhase = item.status === 'accepted';
     const isCommerceShipment = item.is_commerce_shipment === true;
+    const isClientShipment = item.is_client_shipment === true;
 
     // Configuración visual dinámica
     let cardColor = isPickupPhase ? THEME_COLOR : DELIVERY_COLOR;
     let statusText = isPickupPhase ? 'Ir a Recolectar' : 'Entregar al Cliente';
     let statusIcon = isPickupPhase ? 'storefront' : 'home';
 
-    if (isCommerceShipment) {
+    if (isClientShipment) {
+      cardColor = isPickupPhase ? '#E67E22' : '#27AE60';
+      statusText = isPickupPhase ? 'Ir a Recoger / Comprar' : 'Entregar al Cliente';
+      statusIcon = isPickupPhase ? 'cube' : 'location';
+    } else if (isCommerceShipment) {
       cardColor = isPickupPhase ? '#2980B9' : '#27AE60'; // Azul para pickup, verde para delivery
       statusText = isPickupPhase ? 'Recoger Paquete' : 'Entregar Envío';
       statusIcon = isPickupPhase ? 'cube' : 'location';
@@ -70,7 +75,10 @@ const MyDeliveriesScreen = () => {
     let currentTargetName = isPickupPhase ? item.commerce_name : item.customer_name;
     let currentAddress = isPickupPhase ? item.commerce_address : (item.delivery_address?.address_string || 'Ver mapa');
 
-    if (isCommerceShipment) {
+    if (isClientShipment) {
+      currentTargetName = isPickupPhase ? 'Punto de Recogida' : (item.customer_real_name || item.customer_name || 'Cliente');
+      currentAddress = isPickupPhase ? (item.pickup_text || 'Ver mapa') : (item.shipment_destination_text || 'Ver mapa');
+    } else if (isCommerceShipment) {
       currentTargetName = isPickupPhase ? item.commerce_name : 'Destinatario de Comercio';
       currentAddress = isPickupPhase ? item.commerce_address : (item.shipment_destination_text || 'Ver mapa');
     }
@@ -83,7 +91,9 @@ const MyDeliveriesScreen = () => {
       >
         {/* Cabecera de Tarjeta: ID y Estado */}
         <View style={styles.cardHeader}>
-          <Text style={styles.orderId}>{isCommerceShipment ? `Envío #${item.id}` : `Pedido #${item.id}`}</Text>
+          <Text style={styles.orderId}>
+            {isClientShipment ? `Envío/Mandado #${item.id}` : (isCommerceShipment ? `Envío #${item.id}` : `Pedido #${item.id}`)}
+          </Text>
           <View style={[styles.statusBadge, { backgroundColor: isPickupPhase ? '#E8EAF6' : '#E8F5E9' }]}>
             <Ionicons name={statusIcon} size={14} color={cardColor} style={{ marginRight: 5 }} />
             <Text style={{ color: cardColor, fontWeight: 'bold', fontSize: 12 }}>
@@ -106,7 +116,7 @@ const MyDeliveriesScreen = () => {
         {/* Footer: Dinero y Acción */}
         <View style={styles.footer}>
           <View>
-            <Text style={styles.totalLabel}>{isCommerceShipment ? "Cobrar al entregar:" : "Cobrar:"}</Text>
+            <Text style={styles.totalLabel}>{(isCommerceShipment || isClientShipment) ? "Cobrar al entregar:" : "Cobrar:"}</Text>
             <Text style={styles.totalValue}>${item.final_total}</Text>
           </View>
 

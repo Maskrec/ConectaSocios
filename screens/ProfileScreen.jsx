@@ -157,8 +157,9 @@ const ProfileScreen = () => {
 
   // Cambiar vehículo
   const toggleVehicle = async () => {
-      // Si es moto pasa a bici, si es bici pasa a moto. (Automóvil queda excluido)
-      const newType = user.vehicle_type === 'moto' ? 'bike' : 'moto';
+      const cycle = ['moto', 'bike', 'car'];
+      const idx = cycle.indexOf(user.vehicle_type);
+      const newType = cycle[(idx + 1) % cycle.length];
       try {
           setUser({...user, vehicle_type: newType});
           await apiClient.patch('/auth/perfil/', { vehicle_type: newType });
@@ -286,11 +287,15 @@ const ProfileScreen = () => {
         <Text style={styles.sectionHeader}>Tu Vehículo</Text>
         <TouchableOpacity style={styles.vehicleCard} onPress={toggleVehicle}>
             <View style={[styles.vehicleIconBox, {backgroundColor: THEME_LIGHT}]}>
-               <Ionicons name={user.vehicle_type === 'moto' ? "bicycle" : "bicycle-outline"} size={30} color={THEME_COLOR} />
+               <Ionicons
+                 name={user.vehicle_type === 'car' ? "car" : (user.vehicle_type === 'moto' ? "bicycle" : "bicycle-outline")}
+                 size={30}
+                 color={THEME_COLOR}
+               />
             </View>
             <View style={{flex: 1}}>
                 <Text style={styles.vehicleTitle}>
-                    {user.vehicle_type === 'moto' ? 'Motocicleta' : 'Bicicleta'}
+                    {user.vehicle_type === 'car' ? 'Automóvil' : (user.vehicle_type === 'moto' ? 'Motocicleta' : 'Bicicleta')}
                 </Text>
                 <Text style={styles.vehicleSub}>Toca para cambiar</Text>
             </View>
@@ -317,7 +322,7 @@ const ProfileScreen = () => {
         </TouchableOpacity>
 
         <Text style={{ textAlign: 'center', color: '#999', fontSize: 12, marginTop: 15 }}>
-          Conecta Socios v2.2.9
+          Conecta Socios v2.2.10
         </Text>
 
         <View style={{height: 40}} />

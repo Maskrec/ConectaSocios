@@ -40,7 +40,8 @@ const base64ToString = (base64) => {
 const generateEncryptionKey = (data) => {
   try {
     let hash = 0;
-    const str = CONFIG.ENCRYPTION_KEY + data;
+    const baseSecret = CONFIG.ENCRYPTION_KEY || 'conectasocios-local-storage-key';
+    const str = baseSecret + data;
     if (str.length === 0) return hash.toString();
     
     for (let i = 0; i < str.length; i++) {
@@ -51,7 +52,7 @@ const generateEncryptionKey = (data) => {
     return Math.abs(hash).toString(16);
   } catch (error) {
     console.warn('Error generando clave de encriptación:', error);
-    return 'default_key';
+    return (CONFIG.ENCRYPTION_KEY || 'conectasocios').slice(0, 16);
   }
 };
 
@@ -151,7 +152,8 @@ export const SecureStorage = {
       const decrypted = cryptoDecrypt(encrypted, encryptionKey);
 
       if (!decrypted) {
-        console.warn(`Error al desencriptar ${key}, retornando null`);
+        console.warn(`Error al desencriptar ${key}, limpiando valor obsoleto`);
+        await AsyncStorage.removeItem(STORAGE_KEY_PREFIX + key);
         return null;
       }
 

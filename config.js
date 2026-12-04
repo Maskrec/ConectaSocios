@@ -29,8 +29,8 @@ const validateConfig = () => {
   }
 
   // Validar Encryption Key (en producción debe ser fuerte)
-  if (CONFIG.ENCRYPTION_KEY === 'default_key_change_in_production') {
-    console.warn('⚠️ ADVERTENCIA: Encryption key por defecto - cambiar en producción');
+  if (!process.env.EXPO_PUBLIC_ENCRYPTION_KEY) {
+    console.warn('⚠️ ADVERTENCIA: EXPO_PUBLIC_ENCRYPTION_KEY no definida; usando clave derivada de app');
   }
 
   return errors;
@@ -55,15 +55,15 @@ const CONFIG = {
 
   // ========== ENCRYPTION (para almacenamiento seguro de tokens) ==========
   // IMPORTANTE: Generar con: openssl rand -hex 32
-  ENCRYPTION_KEY: process.env.EXPO_PUBLIC_ENCRYPTION_KEY || 'default_key_change_in_production',
+  ENCRYPTION_KEY: process.env.EXPO_PUBLIC_ENCRYPTION_KEY || Constants.expoConfig?.extra?.eas?.projectId || 'conectasocios-local-storage-key',
   ENCRYPTION_ALGORITHM: process.env.EXPO_PUBLIC_ENCRYPTION_ALGORITHM || 'aes-256-cbc',
 
   // ========== NOTIFICACIONES ==========
   EXPO_PROJECT_ID: process.env.EXPO_PUBLIC_EXPO_PROJECT_ID || '',
 
   // ========== APP CONFIGURATION ==========
-  APP_VERSION: Constants.manifest?.version || '1.0.0',
-  BUILD_NUMBER: Constants.manifest?.extra?.buildNumber || '1',
+  APP_VERSION: Constants.expoConfig?.version || '2.2.10',
+  BUILD_NUMBER: String(Constants.expoConfig?.android?.versionCode || Constants.expoConfig?.extra?.buildNumber || '1'),
 
   // ========== FEATURE FLAGS ==========
   ENABLE_PUSH_NOTIFICATIONS: true,

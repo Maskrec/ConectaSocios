@@ -148,6 +148,77 @@ const AvailableOrdersScreen = () => {
     const isDirectPurchase = item.is_affiliated === false;
     const isMercadoOrder = item.is_mercado === true;
     const isCommerceShipment = item.is_commerce_shipment === true;
+    const isClientShipment = item.is_client_shipment === true;
+
+    if (isClientShipment) {
+      return (
+        <TouchableOpacity
+          style={[styles.card, { borderLeftColor: '#E67E22' }]}
+          onPress={() => handleOpenDetails(item)}
+          activeOpacity={0.9}
+        >
+          <View style={styles.cardHeader}>
+            <View style={styles.commerceInfo}>
+               <Ionicons name="cube" size={18} color="#E67E22" style={{marginRight: 8}}/>
+               <Text style={styles.commerceName}>Envío / Mandado de Cliente</Text>
+            </View>
+            <View style={[styles.statusBadge, { backgroundColor: '#FEF5E7' }]}>
+               <Text style={{color: '#D35400', fontWeight: 'bold', fontSize: 11}}>
+                  📦 ENVÍO / MANDADO
+               </Text>
+            </View>
+          </View>
+
+          <View style={styles.divider} />
+
+          <View style={styles.cardBody}>
+              <Text style={{ fontSize: 13, fontWeight: '600', color: '#2C3E50', marginBottom: 6 }} numberOfLines={2}>
+                Servicio: {item.special_instructions || 'Envío de paquete'}
+              </Text>
+              <View style={[styles.row, { marginBottom: 6 }]}>
+                  <Ionicons name="flag" size={16} color="#2980B9" style={{ marginRight: 6 }} />
+                  <Text style={styles.addressText} numberOfLines={2}>
+                    <Text style={{ fontWeight: 'bold' }}>Recogida: </Text>{item.pickup_text}
+                  </Text>
+              </View>
+              <View style={[styles.row, { marginBottom: 6 }]}>
+                  <Ionicons name="location" size={16} color="#E74C3C" style={{ marginRight: 6 }} />
+                  <Text style={styles.addressText} numberOfLines={2}>
+                    <Text style={{ fontWeight: 'bold' }}>Destino: </Text>{item.shipment_destination_text}
+                  </Text>
+              </View>
+              <View style={styles.row}>
+                  <Ionicons name="cash-outline" size={16} color="green" />
+                  <Text style={styles.totalText}>Cobrar envío: <Text style={{fontWeight: 'bold', color: 'green'}}>${item.final_total}</Text></Text>
+              </View>
+          </View>
+
+          <TouchableOpacity
+              style={[
+                styles.acceptButton,
+                {
+                  backgroundColor: '#E67E22',
+                  opacity: acceptingOrderId === item.id ? 0.6 : 1
+                }
+              ]}
+              onPress={() => handleAcceptOrder(item.id)}
+              disabled={acceptingOrderId !== null}
+              activeOpacity={0.8}
+          >
+              {acceptingOrderId === item.id ? (
+                <ActivityIndicator color="#fff" />
+              ) : (
+                <>
+                  <Text style={styles.acceptButtonText}>
+                    ACEPTAR ENVÍO / MANDADO
+                  </Text>
+                  <Ionicons name="arrow-forward-circle" size={24} color="#fff" style={{marginLeft: 10}} />
+                </>
+              )}
+          </TouchableOpacity>
+        </TouchableOpacity>
+      );
+    }
 
     if (isCommerceShipment) {
       return (
@@ -421,9 +492,17 @@ const AvailableOrdersScreen = () => {
 
             <ScrollView style={styles.modalScroll} showsVerticalScrollIndicator={false}>
               {/* Ubicación de Entrega */}
+              {selectedOrder?.is_client_shipment && (
+                <>
+                  <Text style={styles.modalSectionTitle}>🚩 Punto de Recogida</Text>
+                  <Text style={styles.modalAddressText}>
+                    {selectedOrder.pickup_text || 'Recogida no especificada'}
+                  </Text>
+                </>
+              )}
               <Text style={styles.modalSectionTitle}>📍 Dirección de Entrega</Text>
               <Text style={styles.modalAddressText}>
-                {selectedOrder?.is_commerce_shipment 
+                {(selectedOrder?.is_commerce_shipment || selectedOrder?.is_client_shipment)
                   ? selectedOrder.shipment_destination_text 
                   : (selectedOrder?.delivery_address?.address_string || 'Dirección no especificada')}
               </Text>
@@ -434,10 +513,10 @@ const AvailableOrdersScreen = () => {
                   <MapView
                     style={styles.modalMap}
                     initialRegion={{
-                      latitude: parseFloat(selectedOrder.is_commerce_shipment 
+                      latitude: parseFloat((selectedOrder.is_commerce_shipment || selectedOrder.is_client_shipment)
                         ? selectedOrder.shipment_destination_latitude 
                         : (selectedOrder.delivery_address?.latitude || selectedOrder.commerce_latitude || 0)),
-                      longitude: parseFloat(selectedOrder.is_commerce_shipment 
+                      longitude: parseFloat((selectedOrder.is_commerce_shipment || selectedOrder.is_client_shipment)
                         ? selectedOrder.shipment_destination_longitude 
                         : (selectedOrder.delivery_address?.longitude || selectedOrder.commerce_longitude || 0)),
                       latitudeDelta: 0.02,
@@ -446,7 +525,17 @@ const AvailableOrdersScreen = () => {
                     provider={PROVIDER_GOOGLE}
                   >
                     {/* Origen (Recolección) */}
-                    {!selectedOrder.is_mercado && selectedOrder.commerce_latitude && (
+                    {selectedOrder.is_client_shipment && selectedOrder.pickup_latitude && (
+                      <Marker
+                        coordinate={{
+                          latitude: parseFloat(selectedOrder.pickup_latitude),
+                          longitude: parseFloat(selectedOrder.pickup_longitude),
+                        }}
+                        title="Recogida"
+                        pinColor="#2980B9"
+                      />
+                    )}
+                    {!selectedOrder.is_mercado && !selectedOrder.is_client_shipment && selectedOrder.commerce_latitude && (
                       <Marker
                         coordinate={{
                           latitude: parseFloat(selectedOrder.commerce_latitude),
@@ -460,10 +549,10 @@ const AvailableOrdersScreen = () => {
                     {/* Destino (Entrega) */}
                     <Marker
                       coordinate={{
-                        latitude: parseFloat(selectedOrder.is_commerce_shipment 
+                        latitude: parseFloat((selectedOrder.is_commerce_shipment || selectedOrder.is_client_shipment)
                           ? selectedOrder.shipment_destination_latitude 
                           : (selectedOrder.delivery_address?.latitude || 0)),
-                        longitude: parseFloat(selectedOrder.is_commerce_shipment 
+                        longitude: parseFloat((selectedOrder.is_commerce_shipment || selectedOrder.is_client_shipment)
                           ? selectedOrder.shipment_destination_longitude 
                           : (selectedOrder.delivery_address?.longitude || 0)),
                       }}
@@ -495,10 +584,12 @@ const AvailableOrdersScreen = () => {
               <View style={styles.modalDivider} />
 
               {/* Lista de Productos */}
-              <Text style={styles.modalSectionTitle}>📦 Productos en el Pedido</Text>
-              {selectedOrder?.is_commerce_shipment ? (
+              <Text style={styles.modalSectionTitle}>
+                {(selectedOrder?.is_commerce_shipment || selectedOrder?.is_client_shipment) ? '📦 Servicio / Paquete' : '📦 Productos en el Pedido'}
+              </Text>
+              {(selectedOrder?.is_commerce_shipment || selectedOrder?.is_client_shipment) ? (
                 <View style={styles.modalSpecialShipmentBox}>
-                  <Ionicons name="cube-outline" size={24} color="#2980B9" style={{ marginRight: 10 }} />
+                  <Ionicons name="cube-outline" size={24} color={selectedOrder?.is_client_shipment ? "#E67E22" : "#2980B9"} style={{ marginRight: 10 }} />
                   <Text style={styles.modalSpecialShipmentText}>
                     {selectedOrder.special_instructions || "Envío especial de paquete"}
                   </Text>
@@ -554,9 +645,11 @@ const AvailableOrdersScreen = () => {
                 style={[
                   styles.modalAcceptBtn,
                   {
-                    backgroundColor: selectedOrder.is_commerce_shipment 
-                      ? '#2980B9' 
-                      : (selectedOrder.is_mercado ? '#8E44AD' : THEME_COLOR),
+                    backgroundColor: selectedOrder.is_client_shipment
+                      ? '#E67E22'
+                      : (selectedOrder.is_commerce_shipment 
+                          ? '#2980B9' 
+                          : (selectedOrder.is_mercado ? '#8E44AD' : THEME_COLOR)),
                     opacity: acceptingOrderId === selectedOrder.id ? 0.6 : 1
                   }
                 ]}

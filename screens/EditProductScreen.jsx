@@ -261,13 +261,16 @@ const EditProductScreen = ({ route, navigation }) => {
                <TouchableOpacity style={[styles.unitBtn, unitType === 'kg' && styles.unitBtnActive]} onPress={() => setUnitType('kg')}>
                    <Text style={[styles.unitBtnText, unitType === 'kg' && styles.unitBtnTextActive]}>Por Kilo</Text>
                </TouchableOpacity>
+               <TouchableOpacity style={[styles.unitBtn, unitType === 'gram' && styles.unitBtnActive]} onPress={() => setUnitType('gram')}>
+                   <Text style={[styles.unitBtnText, unitType === 'gram' && styles.unitBtnTextActive]}>Por Gramo</Text>
+               </TouchableOpacity>
                <TouchableOpacity style={[styles.unitBtn, unitType === 'liter' && styles.unitBtnActive]} onPress={() => setUnitType('liter')}>
                    <Text style={[styles.unitBtnText, unitType === 'liter' && styles.unitBtnTextActive]}>Por Litro</Text>
                </TouchableOpacity>
             </View>
 
             <Text style={styles.label}>
-              {unitType === 'unit' ? 'Precio ($)' : `Precio por ${unitType === 'kg' ? 'Kilo' : 'Litro'} ($)`}
+              {unitType === 'unit' ? 'Precio ($)' : `Precio por ${unitType === 'kg' ? 'Kilo' : (unitType === 'gram' ? 'Gramo' : 'Litro')} ($)`}
             </Text>
             <View style={styles.inputContainer}>
               <Ionicons name="cash-outline" size={20} color="#666" style={{marginRight: 10}} />
@@ -278,10 +281,10 @@ const EditProductScreen = ({ route, navigation }) => {
             {unitType !== 'unit' && (
               <View style={styles.row}>
                 <View style={[styles.inputContainer, {flex: 1, marginRight: 5}]}>
-                  <TextInput style={styles.input} placeholder="Mínimo (ej. 0.5)" placeholderTextColor="#999" value={minWeight} onChangeText={setMinWeight} keyboardType="numeric" />
+                  <TextInput style={styles.input} placeholder={unitType === 'gram' ? "Mínimo (ej. 100)" : "Mínimo (ej. 0.5)"} placeholderTextColor="#999" value={minWeight} onChangeText={setMinWeight} keyboardType="numeric" />
                 </View>
                 <View style={[styles.inputContainer, {flex: 1, marginLeft: 5}]}>
-                  <TextInput style={styles.input} placeholder="Máximo (ej. 5)" placeholderTextColor="#999" value={maxWeight} onChangeText={setMaxWeight} keyboardType="numeric" />
+                  <TextInput style={styles.input} placeholder={unitType === 'gram' ? "Máximo (ej. 1000)" : "Máximo (ej. 5)"} placeholderTextColor="#999" value={maxWeight} onChangeText={setMaxWeight} keyboardType="numeric" />
                 </View>
               </View>
             )}
@@ -339,7 +342,7 @@ const EditProductScreen = ({ route, navigation }) => {
                               onPress={() => setSelectedMercadoCategory(cat.id)}
                             >
                               <Text style={{ color: isSelected ? '#fff' : '#444', fontSize: 12, fontWeight: 'bold' }}>
-                                {cat.section?.name ? `${cat.section.name} -> ` : ''}{cat.name}
+                                {(cat.section_name || cat.section?.name) ? `${cat.section_name || cat.section?.name} -> ` : ''}{cat.name}
                               </Text>
                             </TouchableOpacity>
                           );
@@ -652,8 +655,8 @@ const styles = StyleSheet.create({
   row: { flexDirection: 'row', justifyContent: 'space-between' },
 
   // Botones de Unidad
-  unitTypeContainer: { flexDirection: 'row', gap: 10, marginBottom: 15 },
-  unitBtn: { flex: 1, paddingVertical: 10, borderRadius: 8, borderWidth: 1, borderColor: THEME_BORDER, alignItems: 'center', backgroundColor: '#f9f9f9' },
+  unitTypeContainer: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 15 },
+  unitBtn: { flex: 1, minWidth: '22%', paddingVertical: 10, paddingHorizontal: 4, borderRadius: 8, borderWidth: 1, borderColor: THEME_BORDER, alignItems: 'center', backgroundColor: '#f9f9f9' },
   unitBtnActive: { backgroundColor: THEME_COLOR, borderColor: THEME_COLOR },
   unitBtnText: { color: '#666', fontWeight: 'bold', fontSize: 12 },
   unitBtnTextActive: { color: '#fff' },

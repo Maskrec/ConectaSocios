@@ -310,8 +310,11 @@ const DeliveryTrackingScreen = ({ route, navigation }) => {
       let targetLat, targetLon;
 
       if (order.status === 'accepted') {
-        // Fase 1: Ir al comercio
-        if (order.is_mercado) {
+        // Fase 1: Ir al comercio o punto de recogida
+        if (order.is_client_shipment && order.pickup_latitude && order.pickup_longitude) {
+          targetLat = parseFloat(order.pickup_latitude);
+          targetLon = parseFloat(order.pickup_longitude);
+        } else if (order.is_mercado) {
           const uniqueComms = getUniqueCommerces(order.items);
           const activeComms = filteredCommerces.length > 0 ? filteredCommerces : uniqueComms;
           if (activeComms.length > 0) {
@@ -324,7 +327,7 @@ const DeliveryTrackingScreen = ({ route, navigation }) => {
         }
       } else if (order.status === 'in_progress') {
         // Fase 2: Ir al cliente / destinatario
-        if (order.is_commerce_shipment) {
+        if (order.is_commerce_shipment || order.is_client_shipment) {
           targetLat = parseFloat(order.shipment_destination_latitude);
           targetLon = parseFloat(order.shipment_destination_longitude);
         } else {
@@ -348,9 +351,11 @@ const DeliveryTrackingScreen = ({ route, navigation }) => {
   const openNavigationApp = (lat, lon, label) => {
     const scheme = Platform.select({ ios: 'maps:0,0?q=', android: 'geo:0,0?q=' });
     const latLng = `${lat},${lon}`;
+    const safeLabel = encodeURIComponent(label || 'Destino');
     const url = Platform.select({
-      ios: `${scheme}${label}@${latLng}`,
-      android: `${scheme}${latLng}(${label})`
+      ios: `${scheme}${safeLabel}@${latLng}`,
+      android: `${scheme}${latLng}(${safeLabel})`,
+      default: `https://www.google.com/maps/search/?api=1&query=${lat},${lon}`,
     });
     Linking.openURL(url);
   };
@@ -363,7 +368,10 @@ const DeliveryTrackingScreen = ({ route, navigation }) => {
   };
 
   const handlePickUp = async () => {
-    if (!order.is_mercado && !distanceToTarget) return;
+    if (!order.is_mercado && (distanceToTarget === null || distanceToTarget === undefined)) {
+      Alert.alert("Ubicación GPS pendiente", "Aún estamos obteniendo tu ubicación actual. Verifica tu GPS e intenta de nuevo.");
+      return;
+    }
 
     // Geocerca: Debe estar a menos de x metros del comercio (Límite ampliado a 40m)
     if (!order.is_mercado && distanceToTarget > 40) {
@@ -379,6 +387,20 @@ const DeliveryTrackingScreen = ({ route, navigation }) => {
         Alert.alert("Checklist Incompleto", "Por favor marca todos los productos como Conseguido o No Disponible antes de continuar.");
         return;
       }
+    }
+
+    if (order.is_client_shipment) {
+      Alert.alert(
+        "📦 Confirmar Recolección / Mandado",
+        `Punto de recogida: ${order.pickup_text || 'Ubicación indicada'}\n\n` +
+        `Servicio solicitado:\n${order.special_instructions || 'Envío de paquete'}\n\n` +
+        `¿Confirmas que ya recolectaste o realizaste la compra del mandado para dirigirte al destino?`,
+        [
+          { text: "Cancelar", style: "cancel" },
+          { text: "Confirmar Recolección", onPress: confirmPickUp }
+        ]
+      );
+      return;
     }
 
     if (order.is_commerce_shipment) {
@@ -461,17 +483,23 @@ const DeliveryTrackingScreen = ({ route, navigation }) => {
   };
 
   const handleCompleteDelivery = () => {
-    if (!distanceToTarget) return;
+    if (distanceToTarget === null || distanceToTarget === undefined) {
+      Alert.alert("Ubicación GPS pendiente", "Aún estamos obteniendo tu ubicación actual. Verifica tu GPS e intenta de nuevo.");
+      return;
+    }
     // Geocerca: Debe estar a menos de 25 metros del cliente (Límite ampliado de 10m a 25m)
     if (distanceToTarget > 70) {
       Alert.alert("Aún estás lejos", `Acércate a la ubicación de entrega. Estás a ${Math.round(distanceToTarget)}m.`);
       return;
     }
 
-    if (order.is_commerce_shipment) {
+    if (order.is_commerce_shipment || order.is_client_shipment) {
+      const extraPurchaseNote = order.is_client_shipment
+        ? '\n\n* Si compraste productos o medicamentos en el mandado, recuerda cobrar también el importe del ticket al cliente.'
+        : '';
       Alert.alert(
         "💰 Entregar y Cobrar Envío",
-        `Total a Cobrar al Destinatario: $${order.final_total}\n\n¿Ya entregaste el paquete y recibiste el pago correspondiente de esta entrega?`,
+        `Total del envío a cobrar: $${order.final_total}${extraPurchaseNote}\n\n¿Ya entregaste el paquete y recibiste el pago correspondiente de esta entrega?`,
         [
           { text: "No", style: "cancel" },
           { text: "Sí, Finalizar", onPress: confirmCompletion }
@@ -538,13 +566,16 @@ const DeliveryTrackingScreen = ({ route, navigation }) => {
   const commAddress = order.commerce?.address || order.commerce_address || "Dirección del comercio no especificada";
 
   // Validar coordenadas antes de pintar mapa
-  if (isPickupPhase && !order.is_mercado && (!commLat || !commLon)) {
+  if (isPickupPhase && order.is_client_shipment && (!order.pickup_latitude || !order.pickup_longitude)) {
+    return <View style={styles.loader}><Text>Error: Faltan coordenadas de recogida del envío.</Text></View>;
+  }
+  if (isPickupPhase && !order.is_mercado && !order.is_client_shipment && (!commLat || !commLon)) {
     return <View style={styles.loader}><Text>Error: Faltan coordenadas del comercio en el pedido.</Text></View>;
   }
-  if (!isPickupPhase && !order.is_commerce_shipment && (!order.delivery_address?.latitude || !order.delivery_address?.longitude)) {
+  if (!isPickupPhase && !order.is_commerce_shipment && !order.is_client_shipment && (!order.delivery_address?.latitude || !order.delivery_address?.longitude)) {
     return <View style={styles.loader}><Text>Error: Faltan coordenadas del cliente en el pedido.</Text></View>;
   }
-  if (!isPickupPhase && order.is_commerce_shipment && (!order.shipment_destination_latitude || !order.shipment_destination_longitude)) {
+  if (!isPickupPhase && (order.is_commerce_shipment || order.is_client_shipment) && (!order.shipment_destination_latitude || !order.shipment_destination_longitude)) {
     return <View style={styles.loader}><Text>Error: Faltan coordenadas del destino del envío.</Text></View>;
   }
   if (isPickupPhase && order.is_mercado && uniqueCommerces.length === 0) {
@@ -553,20 +584,22 @@ const DeliveryTrackingScreen = ({ route, navigation }) => {
 
   // Definir destino actual según fase
   const targetLoc = isPickupPhase
-    ? (order.is_mercado && activeCommerces.length > 0
-      ? { latitude: parseFloat(activeCommerces[0].latitude), longitude: parseFloat(activeCommerces[0].longitude) }
-      : { latitude: commLat, longitude: commLon })
-    : (order.is_commerce_shipment
+    ? (order.is_client_shipment
+      ? { latitude: parseFloat(order.pickup_latitude), longitude: parseFloat(order.pickup_longitude) }
+      : (order.is_mercado && activeCommerces.length > 0
+        ? { latitude: parseFloat(activeCommerces[0].latitude), longitude: parseFloat(activeCommerces[0].longitude) }
+        : { latitude: commLat, longitude: commLon }))
+    : ((order.is_commerce_shipment || order.is_client_shipment)
       ? { latitude: parseFloat(order.shipment_destination_latitude), longitude: parseFloat(order.shipment_destination_longitude) }
       : { latitude: parseFloat(order.delivery_address?.latitude || 0), longitude: parseFloat(order.delivery_address?.longitude || 0) });
 
   const targetName = isPickupPhase
-    ? (order.is_mercado ? "Tiendas del Mercado" : commName)
+    ? (order.is_client_shipment ? "Punto de Recogida" : (order.is_mercado ? "Tiendas del Mercado" : commName))
     : (order.is_commerce_shipment ? "Destinatario de Comercio" : (order.customer_real_name || order.customer_name || "Cliente"));
 
   const targetAddress = isPickupPhase
-    ? (order.is_mercado ? `${activeCommerces.length} locales comerciales` : commAddress)
-    : (order.is_commerce_shipment ? (order.shipment_destination_text || "Dirección de destino no especificada") : (order.delivery_address?.address_string || "Dirección no especificada"));
+    ? (order.is_client_shipment ? (order.pickup_text || "Ubicación de recogida") : (order.is_mercado ? `${activeCommerces.length} locales comerciales` : commAddress))
+    : ((order.is_commerce_shipment || order.is_client_shipment) ? (order.shipment_destination_text || "Dirección de destino no especificada") : (order.delivery_address?.address_string || "Dirección no especificada"));
 
   return (
     <View style={styles.container}>
@@ -902,10 +935,21 @@ const DeliveryTrackingScreen = ({ route, navigation }) => {
             {(!order.is_mercado || !isPickupPhase) && (
               <View style={styles.productsContainer}>
                 <Text style={styles.productsTitle}>
-                  {order.is_commerce_shipment ? "Paquete / Detalles del Envío:" : "Productos a entregar:"}
+                  {order.is_client_shipment ? "Servicio / Mandado Solicitado:" : (order.is_commerce_shipment ? "Paquete / Detalles del Envío:" : "Productos a entregar:")}
                 </Text>
                 <ScrollView style={styles.productsScroll} nestedScrollEnabled={true}>
-                  {order.is_commerce_shipment ? (
+                  {order.is_client_shipment ? (
+                    <View style={styles.productItem}>
+                      <View style={styles.productMainInfo}>
+                        <Ionicons name="cube" size={20} color="#E67E22" style={{ marginRight: 10 }} />
+                        <View style={styles.productTextContainer}>
+                          <Text style={styles.productNameText}>{order.special_instructions || "Envío de Paquete"}</Text>
+                          <Text style={styles.productVariantText}>Recogida: {order.pickup_text || "Origen"}</Text>
+                          <Text style={styles.productVariantText}>Destino: {order.shipment_destination_text || "Destino"}</Text>
+                        </View>
+                      </View>
+                    </View>
+                  ) : order.is_commerce_shipment ? (
                     <View style={styles.productItem}>
                       <View style={styles.productMainInfo}>
                         <Ionicons name="cube-outline" size={20} color={THEME_COLOR} style={{ marginRight: 10 }} />
